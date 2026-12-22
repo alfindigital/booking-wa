@@ -250,7 +250,7 @@ function formTutup(hari) {
   const segar = () => {
     const r = rentang();
     info.hidden = !r;
-    info.textContent = r ? `Yang ditutup: ${tulisJadwal(fHari.value, r.mulai, r.sampai - r.mulai)}.` : '';
+    info.textContent = r ? `Yang ditutup: ${tulisJadwal(fHari.value, r.mulai, r.sampai - r.mulai)}.${r.sampai - r.mulai === 1440 ? ' Untuk libur sehari penuh sampai dini harinya, pakai Hari libur di menu Atur.' : ''}` : '';
   };
   for (const el of [fHari, fDari, fSampai]) el.addEventListener('input', segar);
   formDialog('Tutup jam', [field(d.usaha.sebutan, fTempat), field('Tanggal', fHari), field('Dari jam', fDari), field('Sampai jam', fSampai, 'Kalau lebih kecil dari jam mulai, dianggap lewat tengah malam.'), info, field('Keterangan', fCat)], 'Tutup jam ini', () => {

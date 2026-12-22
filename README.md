@@ -27,7 +27,7 @@ Buku jadwal satu HP untuk jasa lokal (servis AC, pijat, cuci mobil), salon atau 
 
 - **Tawaran jam**: mulai dari jam buka, tiap 15, 30, atau 60 menit. Layanan harus selesai paling lambat jam tutup. Jeda sesudahnya ikut diperiksa terhadap booking berikutnya.
 - **Tarif sewa**: tarif mengikuti jam dinding, hari mengikuti hari buka. Aturan paling atas yang cocok dipakai. Sewa yang melintasi batas dihitung per bagian, lalu dibulatkan sekali di akhir ke rupiah terdekat.
-- **Komisi**: persen dibulatkan ke bawah per pekerjaan, jasa dan produk masing-masing. Komisi rupiah tidak terpengaruh diskon. Tip seluruhnya untuk pekerja, jadi tip hanya bisa diisi kalau pekerjanya dipilih. Angka dibekukan saat booking ditandai selesai. Ketentuan komisi disalin saat booking dibuat. Ini catatan komisi, bukan slip gaji resmi.
+- **Komisi**: persen dibulatkan ke bawah per pekerjaan, jasa dan produk masing-masing. Komisi rupiah tidak terpengaruh diskon. Tip seluruhnya untuk pekerja, jadi tip hanya bisa diisi kalau pekerjanya dipilih. Angka dibekukan saat booking ditandai selesai. Ketentuan komisi disalin saat booking dibuat, dan "Buka lagi" mempertahankan yang sudah dipakai. Ini catatan komisi, bukan slip gaji resmi.
 - **Kursi kosong**: 28 hari sampai kemarin. Terpakai termasuk jeda. Libur dan jam yang ditutup tidak dihitung tersedia. Jam buka disimpan per perubahan, jadi hari sebelum usaha dicatat tidak dihitung.
 
 ## Arah tampilan

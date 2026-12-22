@@ -314,7 +314,7 @@ test('buka lagi: formulir terisi angka terakhir dan komisi beku tidak ikut tarif
   assert.equal(b.akhir.jasa, 9000);
 });
 
-test('buka lagi tanpa pekerja tetap tanpa pekerja; pindah tempat memakai pekerja tempat baru', () => {
+test('buka lagi lalu pindah tempat tidak mengganti siapa yang mengerjakan', () => {
   const d = contohData();
   const b = booking(d);
   selesaikan(d, 'b1', { harga: 50000 }, SEKARANG);
@@ -322,7 +322,37 @@ test('buka lagi tanpa pekerja tetap tanpa pekerja; pindah tempat memakai pekerja
   assert.equal(isianSelesai(d, b).pekerja, '');
   d.tempat[1].pekerja = 'p2';
   pindah(d, 'b1', { tempat: 't2', hari: HARI_INI, mulai: 600 });
-  assert.equal(isianSelesai(d, b).pekerja, 'p2');
+  assert.equal(isianSelesai(d, b).pekerja, '');
+  // Tempat baru dipegang p1 atau tanpa pekerja, yang mengerjakan p2 dengan tip.
+  for (const pemegang of ['p1', '']) {
+    const e = contohData();
+    const c = booking(e);
+    e.tempat[1].pekerja = pemegang;
+    selesaikan(e, 'b1', { harga: 50000, tip: 5000, pekerja: 'p2' }, SEKARANG);
+    bukaLagi(e, 'b1', 'salah kursi', SEKARANG);
+    pindah(e, 'b1', { tempat: 't2', hari: HARI_INI, mulai: 600 });
+    selesaikan(e, 'b1', isianSelesai(e, c), SEKARANG);
+    assert.equal(slip(e.booking, 'p2', HARI_INI, HARI_INI).total.semua, 12000);
+    assert.equal(slip(e.booking, 'p1', HARI_INI, HARI_INI).total.semua, 0);
+  }
+});
+
+test('komisi beku diingat per pekerja walau sempat diganti orang lain', () => {
+  const d = contohData();
+  const b = booking(d);
+  const selesai = (x) => selesaikan(d, 'b1', { harga: 50000, ...x }, SEKARANG);
+  selesai({ pekerja: 'p2' });
+  d.pekerja[1].bawaan.nilai = 9000;
+  bukaLagi(d, 'b1', 'ganti orang', SEKARANG);
+  selesai({ pekerja: 'p1' });
+  bukaLagi(d, 'b1', 'balik lagi', SEKARANG);
+  assert.equal(bacaData(structuredClone(d)).data.booking[0].beku.length, 2);
+  selesai({ pekerja: 'p2' });
+  assert.equal(b.akhir.jasa, 7000);
+  bukaLagi(d, 'b1', 'pakai terbaru', SEKARANG);
+  selesai({ pekerja: 'p2', terbaru: true });
+  bukaLagi(d, 'b1', 'cek', SEKARANG);
+  assert.equal(ketentuanBeku(b, 'p2').nilai, 9000);
 });
 
 test('pindah tempat dengan pekerja yang sama tidak mengganti komisi yang sudah disalin', () => {
@@ -338,9 +368,11 @@ test('cadangan lama tanpa angka terakhir tetap terbaca', () => {
   const d = contohData();
   booking(d);
   delete d.booking[0].dulu;
+  delete d.booking[0].beku;
   const x = bacaData(d);
   assert.equal(x.baru.length, 0);
   assert.equal(x.data.booking[0].dulu, null);
+  assert.deepEqual(x.data.booking[0].beku, []);
 });
 
 test('tutup jam dini hari dari halaman hari buka menutup malam itu, bukan pagi sebelumnya', () => {

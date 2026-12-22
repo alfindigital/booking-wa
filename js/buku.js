@@ -71,7 +71,7 @@ export function buatBooking(data, isi, id) {
   const b = {
     id, tempat: isi.tempat, layanan: lay.id, namaLayanan: lay.nama, jenis: lay.jenis, hari: isi.hari, mulai: isi.mulai, durasi, jeda: lay.jeda,
     harga: hargaLayanan(lay, isi.hari, isi.mulai, durasi), nama, wa: isi.wa || '', catatan: rapikan(isi.catatan || '', PANJANG.catatan), kode: isi.kode || '',
-    status: 'jadwal', dp: isi.dp || null, syarat: syaratUntuk(data, isi.tempat, lay.id), akhir: null, dulu: null, jejak: [],
+    status: 'jadwal', dp: isi.dp || null, syarat: syaratUntuk(data, isi.tempat, lay.id), akhir: null, dulu: null, beku: [], jejak: [],
   };
   data.booking.push(b);
   return b;
@@ -88,9 +88,9 @@ export function pindah(data, id, { tempat, hari, mulai, hargaBaru = false }) {
   periksaSlot(data, { tempat, hari, mulai, durasi: b.durasi, jeda: b.jeda }, id);
   if (tempat !== b.tempat) {
     // Pekerja yang sama tetap memakai komisi yang sudah disalin saat booking dibuat.
+    // Pekerja di angka selesai terakhir (dulu) tidak disentuh: dia yang tercatat mengerjakan.
     const s = syaratUntuk(data, tempat, b.layanan);
     if (s?.pekerja !== b.syarat?.pekerja) b.syarat = s;
-    if (b.dulu) b.dulu.pekerja = b.syarat?.pekerja ?? '';
   }
   Object.assign(b, { tempat, hari, mulai });
   if (hargaBaru && lay && b.jenis === 'sewa') {
@@ -114,8 +114,7 @@ export function ubahStatus(data, id, status, hariIni) {
 // Ketentuan komisi yang sudah dibekukan untuk pekerja ini di booking ini: dari penyelesaian terakhir, lalu dari saat booking.
 export function ketentuanBeku(b, pekerjaId) {
   if (!pekerjaId) return null;
-  if (b.dulu?.k?.pekerja === pekerjaId) return b.dulu.k;
-  return b.syarat?.pekerja === pekerjaId ? b.syarat : null;
+  return b.beku.find((k) => k.pekerja === pekerjaId) ?? (b.syarat?.pekerja === pekerjaId ? b.syarat : null);
 }
 // Isi awal formulir selesai. Sesudah "Buka lagi" memakai angka terakhir, bukan mulai dari awal.
 export function isianSelesai(data, b) {
@@ -153,7 +152,8 @@ export function bukaLagi(data, id, alasan, kiniMenit) {
   const lama = `harga ${x.harga}, diskon ${x.diskon}, tip ${x.tip}, produk ${x.produk}, komisi ${x.jasa}+${x.prod}, ${x.pekerjaNama || 'tanpa pekerja'}`;
   if (b.jejak.length >= BATAS.jejak) b.jejak.splice(1, 1); // jejak pertama selalu disimpan
   b.jejak.push({ kapan: kiniMenit, alasan: a, lama: lama.slice(0, 200) });
-  b.dulu = { harga: x.harga, diskon: x.diskon, tip: x.tip, produk: x.produk, pekerja: x.k?.pekerja ?? '', k: x.k };
+  b.dulu = { harga: x.harga, diskon: x.diskon, tip: x.tip, produk: x.produk, pekerja: x.k?.pekerja ?? '' };
+  if (x.k) b.beku = [...b.beku.filter((k) => k.pekerja !== x.k.pekerja), x.k];
   b.akhir = null;
   b.status = 'jadwal';
 }
