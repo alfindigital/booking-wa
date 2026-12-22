@@ -2,7 +2,7 @@
 
 Buku jadwal satu HP untuk jasa lokal (servis AC, pijat, cuci mobil), salon atau barbershop, dan sewa lapangan per jam. Tanpa server, tanpa akun pelanggan.
 
-**Coba langsung:** DEMO_URL
+**Coba langsung:** https://booking-wa.pages.dev
 
 ## Cara kerja
 
