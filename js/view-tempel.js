@@ -58,7 +58,7 @@ export function viewTempel() {
       c.bisa || bisaPindah ? [
         field('Nama pelanggan', fNama), field(data.usaha.sebutan, fTempat),
         field('Nomor WhatsApp pelanggan (boleh kosong)', fWa), field('DP diterima (boleh kosong)', fDp, 'Hanya dicatat.'), field('Cara DP', fCara),
-        actions(button('Terima booking', terima, 'btn--primary', { id: 'terima' })),
+        actions(button(bisaPindah ? `Terima dengan ${data.usaha.sebutan} pilihan` : 'Terima booking', terima, 'btn--primary', { id: 'terima' })),
       ] : null,
       c.saran.length ? section('Jam kosong terdekat', h('ul', { class: 'daftar' }, c.saran.map((s) => h('li', { class: 'saran' },
         h('span', {}, `${tulisJadwal(s.hari, s.mulai, c.durasi)}, ${namaTempat(data, s.tempat)}`),

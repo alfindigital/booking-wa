@@ -10,8 +10,10 @@ export const STATUS = { jadwal: 'Dijadwalkan', selesai: 'Selesai', batal: 'Batal
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const gagal = (apa) => { throw new Error(apa); };
-export const teks = (max) => (v, l) => (typeof v === 'string' && v.length <= max && bersih(v) ? v : gagal(`${l} paling panjang ${max} huruf.`));
-export const nama = (max) => (v, l) => (typeof v === 'string' && v.trim() && v.length <= max && bersih(v) ? v : gagal(`${l} harus diisi, paling panjang ${max} huruf.`));
+// Panjang dihitung per huruf penuh (emoji = 1), sama dengan cara pemotongannya.
+const muat = (v, max) => v.length <= max * 2 && Array.from(v).length <= max;
+export const teks = (max) => (v, l) => (typeof v === 'string' && muat(v, max) && bersih(v) ? v : gagal(`${l} paling panjang ${max} huruf.`));
+export const nama = (max) => (v, l) => (typeof v === 'string' && v.trim() && muat(v, max) && bersih(v) ? v : gagal(`${l} harus diisi, paling panjang ${max} huruf.`));
 export const int = (lo, hi) => (v, l) => (Number.isSafeInteger(v) && v >= lo && v <= hi ? v : gagal(`${l} harus angka ${lo} sampai ${hi}.`));
 // Semua waktu dan lama adalah kelipatan 5 menit.
 export const menit = (lo, hi) => (v, l) => (int(lo, hi)(v, l) % 5 === 0 ? v : gagal(`${l} harus kelipatan 5 menit.`));

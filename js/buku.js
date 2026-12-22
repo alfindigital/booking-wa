@@ -99,6 +99,7 @@ export function selesaikan(data, id, { harga, diskon = 0, tip = 0, produk = 0, p
     if (!Number.isSafeInteger(n) || n < 0) gagal(`${l} belum diisi dengan benar.`);
   }
   if (diskon > harga) gagal('Diskon tidak boleh melebihi harga.');
+  if (tip && !pekerja) gagal('Pilih pekerja yang menerima tip. Tanpa pekerja, tip tidak masuk slip siapa pun.');
   let k = null;
   if (pekerja) {
     // Pekerja yang sama dengan saat booking memakai ketentuan yang disalin waktu itu.
@@ -206,8 +207,9 @@ export const bolehDibuang = (data, sebelum) => ({
   booking: data.booking.filter((b) => b.hari < sebelum).length,
   tutup: data.tutup.filter((b) => b.hari < sebelum).length,
 });
+// 28 hari terakhir ditahan: kalau dibuang, laporan kursi kosong menganggap jam itu kosong.
 export function buangLama(data, sebelum, hariIni) {
-  if (sebelum > hariIni) gagal('Hanya booking sebelum hari ini yang bisa dibuang.');
+  if (sebelum > geserHari(hariIni, -28)) gagal('Booking 28 hari terakhir tidak bisa dibuang karena masih dipakai laporan kursi kosong.');
   data.booking = data.booking.filter((b) => b.hari >= sebelum);
   data.tutup = data.tutup.filter((b) => b.hari >= sebelum);
 }

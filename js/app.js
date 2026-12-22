@@ -78,7 +78,7 @@ function renderBanners() {
   }
   if (tertunda) banner('Data berubah di tab lain.', 'banner--bad', button('Muat data terbaru', () => { document.getElementById('dlg').close(); muatBaru(); }, 'btn--small'));
   const basi = tautanBasi();
-  if (basi && location.hash !== '#/tautan') banner(basi, 'banner--note', link('Buat tautan baru', '#/tautan', 'btn--small'));
+  if (basi && ['', '#/', '#/tempel'].includes(location.hash)) banner(basi, 'banner--note', link('Buat tautan baru', '#/tautan', 'btn--small'));
   const n = app.store.data.rusak.length;
   if (n) {
     banner(`${n} catatan rusak TIDAK ikut dihitung. Isinya tetap disimpan dan ikut masuk cadangan.`, 'banner--bad',

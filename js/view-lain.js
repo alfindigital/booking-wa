@@ -37,7 +37,7 @@ async function pulihkan(file) {
 }
 
 function formBuang() {
-  const fTgl = h('input', { type: 'date', value: geserHari(hariIni(), -90), max: hariIni() });
+  const fTgl = h('input', { type: 'date', value: geserHari(hariIni(), -90), max: geserHari(hariIni(), -28) });
   const info = h('p', { class: 'note', 'aria-live': 'polite' });
   const segar = () => {
     const x = hariSah(fTgl.value) ? bolehDibuang(app.store.data, fTgl.value) : { booking: 0, tutup: 0 };
@@ -145,7 +145,9 @@ const lembar = (usaha) => h('article', { class: 'lembar' }, h('h2', {}, 'Kesepak
 
 export function viewKartu() {
   const usaha = app.store.data.usaha?.nama;
-  const isi = () => [h('div', { class: 'kartu-grid' }, MODEL.map(kartu)), lembar(usaha)];
+  // Enam kartu per halaman A4.
+  const halaman = () => [0, 6].map((a) => h('div', { class: 'kartu-grid' }, MODEL.slice(a, a + 6).map((m, i) => kartu(m, a + i))));
+  const isi = () => [halaman(), lembar(usaha)];
   return [
     pageHead('Kartu potongan'),
     h('p', {}, '12 kartu untuk disepakati bersama pelanggan, dan satu lembar kesepakatan. Tanpa gambar. Isi dengan pulpen sesudah dicetak.'),

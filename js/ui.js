@@ -87,8 +87,9 @@ export function formDialog(title, content, submit, onSubmit, cls = 'btn--primary
       pesan.scrollIntoView({ block: 'nearest' });
     }
   }, h('h2', {}, title), content, pesan, actions(
-    button('Batal', () => dlg.close()),
-    h('button', { type: 'submit', class: 'btn ' + cls }, submit)));
+    // Tanpa tombol simpan (submit null), dialog hanya bisa ditutup.
+    button(submit === null ? 'Tutup' : 'Batal', () => dlg.close()),
+    submit === null ? null : h('button', { type: 'submit', class: 'btn ' + cls }, submit)));
   fill(dlg, form);
   dlg.showModal();
 }

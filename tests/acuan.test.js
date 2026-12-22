@@ -9,6 +9,7 @@ import { hitungKomisi, slip } from '../js/komisi.js';
 import { mutlak, kini, tulisJadwal } from '../js/waktu.js';
 import { nomorWa, linkWa, bacaRupiah } from '../js/uang.js';
 import { selCsv, rapikan } from '../js/teks.js';
+import { bacaData } from '../js/skema.js';
 
 const SEKARANG = mutlak(HARI_INI, 480);
 const jamMulai = (d, extra = {}) => tawaranPemilik(d, { hari: HARI_INI, durasi: 45, jeda: 15, tempat: ['t1'], ...extra }).map((x) => x.mulai);
@@ -211,10 +212,10 @@ test('riwayat jam buka: satu versi per hari, perubahan tidak menulis ulang masa 
 
 test('buang lama hanya sebelum hari ini', () => {
   const d = contohData();
-  booking(d, { hari: '2026-12-01' });
+  booking(d, { hari: '2026-11-01' });
   booking(d, {}, 'b2');
-  assert.throws(() => buangLama(d, '2026-12-23', HARI_INI));
-  buangLama(d, '2026-12-02', HARI_INI);
+  assert.throws(() => buangLama(d, '2026-11-25', HARI_INI), /28 hari/);
+  buangLama(d, '2026-11-24', HARI_INI);
   assert.deepEqual(d.booking.map((b) => b.id), ['b2']);
 });
 
@@ -238,4 +239,19 @@ test('nomor WhatsApp, emoji, dan CSV', () => {
   assert.equal(selCsv('=1+1'), "'=1+1");
   assert.match(selCsv('a;=1'), /;'=1/);
   assert.equal(selCsv('a; @x'), '"a;\' @x"');
+});
+
+test('tip tanpa pekerja ditolak, bukan hilang dari slip', () => {
+  const d = contohData();
+  booking(d, { tempat: 't2' });
+  assert.throws(() => selesaikan(d, 'b1', { harga: 50000, tip: 5000 }, SEKARANG), /tip/);
+  selesaikan(d, 'b1', { harga: 50000 }, SEKARANG);
+});
+
+test('nama penuh emoji dari pesan tetap bisa disimpan', () => {
+  const d = contohData();
+  const p = bacaPesan(pesanDari(d, { nama: '😀'.repeat(60) }));
+  const b = terimaPesan(d, p, { nama: p.nama }, SEKARANG, 'b1');
+  assert.equal(Array.from(b.nama).length, 40);
+  assert.deepEqual(bacaData(d).baru, []);
 });

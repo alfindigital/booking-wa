@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { acak, contohData, tempat, layanan, sewa, HARI_INI } from './helpers.js';
+import { acak, contohData, tempat, layanan, HARI_INI } from './helpers.js';
 import { buatBooking } from '../js/buku.js';
 import { buatTautan, bukaTautan, bungkus, buatIsi, sidikJadwal, hariDitawarkan, gabung, MAKS_TAUTAN } from '../js/tautan.js';
 import { jumlahCek } from '../js/teks.js';
@@ -47,23 +47,26 @@ test('isi jahat ditolak walau pemeriksa jumlahnya benar', () => {
     'tempat kebanyakan': (x) => { x.t = Array.from({ length: 13 }, (_, i) => [`t${i}`, 'x']); },
     'id prototipe': (x) => { x.t[0][0] = 'constructor'; },
     'id ganda': (x) => { x.t[1][0] = x.t[0][0]; },
-    'layanan merujuk tempat asing': (x) => { x.l[0].tempat = ['zz']; },
-    'lama nol': (x) => { x.l[0].durasi = 0; },
-    'harga pecahan': (x) => { x.l[0].harga = 1.5; },
-    'harga teks': (x) => { x.l[0].harga = '1'; },
+    'layanan merujuk tempat asing': (x) => { x.l[0][4] = 4; },
+    'layanan tanpa tempat': (x) => { x.l[0][4] = 0; },
+    'lama nol': (x) => { x.l[0][5] = 0; },
+    'harga pecahan': (x) => { x.l[0][2] = 1.5; },
+    'harga teks': (x) => { x.l[0][2] = '1'; },
+    'layanan bukan daftar': (x) => { x.l[0] = { id: 'l1' }; },
     'jam rusak': (x) => { x.h[0] = [[600, 500]]; },
     'jam 6 hari': (x) => { x.h.pop(); },
     'rentang terisi aneh': (x) => { x.b[0] = '1-0'; },
     'rentang terisi raksasa': (x) => { x.b[0] = 'zzzz-zzzz'; },
     'jarak nol': (x) => { x.k = 0; },
-    'sewa raksasa': (x) => { x.l[0] = { ...sewa(), tempat: ['t1'], step: 0 }; },
+    'sewa langkah nol': (x) => { x.l[0] = ['f1', 'Futsal', 1, 0, 1, 0, 60, 120, []]; },
+    'tarif hari ngawur': (x) => { x.l[0] = ['f1', 'Futsal', 1, 0, 1, 60, 60, 120, [[999, 0, 60, 1]]]; },
     'hari ribuan': (x) => { x.n = 9999; },
     'tanggal ngawur': (x) => { x.d = '2026-02-30'; },
     'zona ngawur': (x) => { x.z = 1e9; },
   };
   for (const [apa, f] of Object.entries(jahat)) assert.ok(coba(f).galat, apa);
   // isi tambahan yang tidak dikenal dibuang, tidak ikut ke halaman
-  assert.equal(coba((x) => { x.l[0].gambar = 'https://evil.example/a.png'; }).data.layanan[0].gambar, undefined);
+  assert.equal(coba((x) => { x.gambar = 'https://evil.example/a.png'; }).data.gambar, undefined);
 });
 
 test('acak: mengutak-atik tautan tidak pernah melempar galat', () => {

@@ -56,6 +56,28 @@ function bacaSibuk(s, awal, akhir) {
 // Jendela rentang terisi: dari sehari sebelum dibuat (jam buka lewat tengah malam) sampai habis hari terakhir.
 const jendela = (hari, n) => [mutlak(geserHari(hari, -1), 0), mutlak(geserHari(hari, n - 1), 2880 + 1440)];
 
+// Layanan ditulis ringkas sebagai daftar; tempat dan hari sebagai deretan bit supaya tautan pendek.
+const bit = (nomor) => nomor.reduce((m, i) => m | (1 << i), 0);
+const dariBit = (m, banyak) => {
+  if (!Number.isSafeInteger(m) || m < 0 || m >= 1 << banyak) throw new Error('bit');
+  return [...Array(banyak).keys()].filter((i) => m & (1 << i));
+};
+function ringkas(l, boleh, semua) {
+  const awal = [l.id, l.nama, l.harga, l.jeda, bit(boleh.map((t) => semua.indexOf(t)))];
+  return l.jenis === 'sewa' ? [...awal, l.step, l.min, l.max, l.tarif.map((r) => [bit(r.hari), r.dari, r.sampai, r.harga])] : [...awal, l.durasi];
+}
+function urai(v, ids) {
+  if (!Array.isArray(v) || (v.length !== 6 && v.length !== 9)) throw new Error('layanan');
+  const [kode, namanya, harga, jeda, mask] = v;
+  const awal = { id: kode, nama: namanya, harga, jeda, tempat: dariBit(mask, ids.length).map((i) => ids[i]) };
+  if (v.length === 6) return LAYANAN({ ...awal, jenis: 'layanan', durasi: v[5] });
+  const tarif = daftar((r) => {
+    const [hari, dari, sampai, h] = daftar((x) => x, 4, 4)(r, 'tarif');
+    return { hari: dariBit(hari, 7), dari, sampai, harga: h };
+  }, 0, BATAS.tarif)(v[8], 'tarif');
+  return LAYANAN({ ...awal, jenis: 'sewa', step: v[5], min: v[6], max: v[7], tarif });
+}
+
 export function buatIsi(data, hari, n, dibuat) {
   const u = data.usaha;
   const tempat = tempatAktif(data);
@@ -66,7 +88,7 @@ export function buatIsi(data, hari, n, dibuat) {
   return {
     u: u.nama, w: u.wa, z: u.zona, p: u.jenis, s: u.sebutan, k: u.kelipatan, j: u.jedaPesan, d: hari, m: dibuat, n, h: data.jam, x: libur,
     t: tempat.map((t) => [t.id, t.nama]),
-    l: data.layanan.filter((l) => tempatUntuk(data, l).length).map(({ tempat: _, ...l }) => ({ ...l, tempat: tempatUntuk(data, data.layanan.find((y) => y.id === l.id)) })),
+    l: data.layanan.filter((l) => tempatUntuk(data, l).length).map((l) => ringkas(l, tempatUntuk(data, l), tempat.map((t) => t.id))),
     b: tempat.map((t) => tulisSibuk(sibuk[t.id] || [], awal, akhir)),
   };
 }
@@ -91,7 +113,7 @@ const ISI = bentuk({
   d: ['tanggal', (v) => { if (!hariSah(v)) throw new Error('tanggal'); return v; }], m: ['dibuat', int(0, 1e9)], n: ['hari', int(1, HARI_TAUTAN)],
   h: ['jam', jamSeminggu], x: ['libur', daftar(int(-1, HARI_TAUTAN - 1), 0, HARI_TAUTAN + 1)],
   t: ['tempat', daftar((v) => { const [a, b] = daftar((x) => x, 2, 2)(v, 'tempat'); return { id: id(a, 'tempat'), nama: nama(PANJANG.tempat)(b, 'tempat') }; }, 1, BATAS.tempat)],
-  l: ['layanan', daftar((v) => LAYANAN(v), 1, BATAS.layanan)], b: ['terisi', daftar((v) => v, 1, BATAS.tempat)],
+  l: ['layanan', daftar((v) => v, 1, BATAS.layanan)], b: ['terisi', daftar((v) => v, 1, BATAS.tempat)],
 });
 
 const PESAN_RUSAK = 'Tautan ini rusak atau kepotong. Minta tautan baru ke pemilik usaha.';
@@ -106,8 +128,9 @@ export function bukaTautan(hash) {
   try {
     const x = ISI(JSON.parse(dariB64(bag[1])));
     const ids = x.t.map((t) => t.id);
+    x.l = x.l.map((v) => urai(v, ids));
     if (new Set(ids).size !== ids.length || new Set(x.l.map((l) => l.id)).size !== x.l.length) throw new Error('ganda');
-    if (x.b.length !== ids.length || x.l.some((l) => !l.tempat.length || l.tempat.some((t) => !ids.includes(t)))) throw new Error('tempat');
+    if (x.b.length !== ids.length || x.l.some((l) => !l.tempat.length)) throw new Error('tempat');
     const [awal, akhir] = jendela(x.d, x.n);
     const sibuk = Object.create(null);
     ids.forEach((t, i) => { sibuk[t] = bacaSibuk(x.b[i], awal, akhir); });

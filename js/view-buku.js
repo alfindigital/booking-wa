@@ -199,7 +199,7 @@ export function detail(b) {
   const tombol = [];
   if (b.status === 'jadwal') {
     tombol.push(button('Selesai', lanjut(() => formSelesai(b)), 'btn--primary'), button('Pindah jam', lanjut(() => formPindah(b))),
-      button('Batal', lanjut(() => batalkan(b, 'batal', 'Batalkan booking'))), button('Tidak datang', lanjut(() => batalkan(b, 'absen', 'Tandai tidak datang'))),
+      button('Batalkan', lanjut(() => batalkan(b, 'batal', 'Batalkan booking'))), button('Tidak datang', lanjut(() => batalkan(b, 'absen', 'Tandai tidak datang'))),
       button('Catat DP', lanjut(() => formDp(b))));
   } else if (b.status === 'selesai') {
     tombol.push(button('Buka lagi', lanjut(() => {
@@ -225,7 +225,7 @@ export function detail(b) {
     b.jejak.length ? h('div', { class: 'note' }, h('strong', {}, 'Jejak dibuka lagi'), h('ul', {}, b.jejak.map((j) => h('li', {}, `${tulisHari(geserHari('1970-01-01', Math.floor(j.kapan / 1440)))} ${tulisJam(j.kapan)}: ${j.alasan}. Sebelumnya ${j.lama}.`)))) : null,
     actions(tombol),
     b.status === 'jadwal' ? actions(tombolWa(b.wa, teks, 'Kirim konfirmasi'), button('Salin konfirmasi', () => { dlg.close(); salin(teks); })) : null,
-  ], 'Tutup', () => {});
+  ], null);
 }
 
 function formTutup(hari) {

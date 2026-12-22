@@ -12,6 +12,7 @@ const main = document.getElementById('main');
 let link = null; // hasil bukaTautan
 let pilih = {};
 let nama = '';
+let pesanTerbuka = false;
 
 const nomorTampil = (w) => `+${w.startsWith('62') ? `62 ${w.slice(2).replace(/(\d{3})(\d{4})(\d+)/, '$1-$2-$3')}` : w}`;
 const tombolPilih = (label, aktif, onclick, id) => button(label, onclick, `chip${aktif ? ' chip--on' : ''}`, { 'aria-pressed': String(aktif), id });
@@ -38,7 +39,7 @@ function gambar() {
   if (lay) {
     lama = lay.jenis === 'sewa' ? (pilihanLama(lay).includes(pilih.lama) ? pilih.lama : lay.min) : lay.durasi;
     pilih.lama = lama;
-    if (!lay.tempat.includes(pilih.tempat)) pilih.tempat = '';
+    if (!lay.tempat.includes(pilih.tempat)) pilih.tempat = lay.tempat.length === 1 ? lay.tempat[0] : '';
   }
   const hari = lay ? hariDitawarkan(t, sekarang.hari).map((d) => ({ d, slot: slotHari(t, lay, lama, d) })).filter((x) => x.slot.length) : [];
   const dipilih = hari.find((x) => x.d === pilih.hari) || null;
@@ -72,7 +73,7 @@ function gambar() {
         onclick: (e) => { if (!slotHari(t, lay, lama, pilih.hari).some((x) => x.mulai === pilih.mulai)) { e.preventDefault(); gambar(); } },
       }, 'Kirim pesan WhatsApp')) : h('p', { class: 'note' }, 'Isi namamu untuk memunculkan tombol kirim.'),
       hint(`Tombol membuka WhatsApp ke ${nomorTampil(t.wa)}. Pesan baru terkirim kalau kamu menekan kirim di WhatsApp. Booking BARU SAH sesudah dikonfirmasi pemilik.`),
-      bersih ? h('details', { class: 'fold' }, h('summary', {}, 'Lihat atau salin pesannya'), textArea(teks, { rows: 10, readonly: true, 'aria-label': 'Isi pesan' }), actions(button('Salin pesan', () => salin(teks)))) : null);
+      bersih ? h('details', { class: 'fold', open: pesanTerbuka, ontoggle: (e) => { pesanTerbuka = e.target.open; } }, h('summary', {}, 'Lihat atau salin pesannya'), textArea(teks, { rows: 10, readonly: true, 'aria-label': 'Isi pesan' }), actions(button('Salin pesan', () => salin(teks)))) : null);
   };
   fNama.addEventListener('input', () => { nama = fNama.value; gambarKirim(); });
   gambarKirim();
@@ -93,7 +94,7 @@ function gambar() {
       fLama ? field('Lama sewa', fLama) : null),
       lay ? section(`2. ${t.sebutan}`, h('div', { class: 'chips' },
         lay.tempat.length > 1 ? tombolPilih('Siapa saja', !pilih.tempat, set({ tempat: '' }), 't-semua') : null,
-        lay.tempat.map((id) => tombolPilih(t.tempat.find((x) => x.id === id).nama, pilih.tempat === id || lay.tempat.length === 1, set({ tempat: id }), `t-${id}`)))) : null,
+        lay.tempat.map((id) => tombolPilih(t.tempat.find((x) => x.id === id).nama, pilih.tempat === id, set({ tempat: id }), `t-${id}`)))) : null,
       lay ? section('3. Tanggal', hari.length ? h('div', { class: 'chips' }, hari.map((x) => tombolPilih(x.d === sekarang.hari ? `Hari ini, ${tulisHariPendek(x.d)}` : tulisHariPendek(x.d), x.d === pilih.hari, set({ hari: x.d, mulai: undefined }), `d-${x.d}`)))
         : h('p', { class: 'note' }, 'Tidak ada jam kosong di tautan ini untuk pilihan itu. Coba pilihan lain atau minta tautan baru.'),
       t.n < HARI_TAUTAN ? hint(`Tautan ini hanya memuat ${t.n} hari.`) : null) : null,
@@ -110,7 +111,7 @@ function muat() {
 }
 window.addEventListener('hashchange', muat);
 // Jam yang sudah lewat hilang sendiri.
-const segarkan = () => { if (link.data && document.activeElement?.tagName !== 'INPUT') gambar(); };
+const segarkan = () => { if (link.data && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName || '')) gambar(); };
 document.addEventListener('visibilitychange', segarkan);
 setInterval(segarkan, 60000);
 muat();

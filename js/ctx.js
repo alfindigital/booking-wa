@@ -72,6 +72,9 @@ export function ubah(fn) {
 }
 export const idBaru = () => (Date.now().toString(36).slice(-7) + Math.floor(Math.random() * 46656).toString(36).padStart(3, '0'));
 
+// Tempat, layanan, dan pekerja ikut ditulis di tautan atau pesan, jadi kodenya dibuat pendek.
+export const idPendek = () => Math.floor(Math.random() * 36 ** 5).toString(36).padStart(5, '0');
+
 export const tema = {
   get: () => ambil(kotak, TEMA) || '',
   set(v) { taruh(kotak, TEMA, v); this.apply(); },

@@ -1,6 +1,6 @@
 // Pengaturan: usaha, jam buka, libur, tempat, layanan dan tarif, pekerja dan komisi.
 import { h, button, link, hint, actions, pageHead, section, field, textInput, numInput, select, toast, formDialog, fold } from './ui.js';
-import { app, aksi, ubah, hariIni, idBaru } from './ctx.js';
+import { app, aksi, ubah, hariIni, idPendek } from './ctx.js';
 import { rupiah, nomorWa, bacaUtuh } from './uang.js';
 import { rapikan } from './teks.js';
 import { HARI, bacaJam, isiJam, tulisJam, tulisHari, tulisLama, namaZona, zonaHp, hariSah } from './waktu.js';
@@ -68,7 +68,7 @@ function formJam() {
   });
   const [salinSenin, fSalin] = centang('Samakan semua hari dengan Senin', false);
   formDialog('Jam buka', [
-    hint('Jam tutup yang lebih kecil dari jam buka berarti lewat tengah malam. Isi rentang kedua kalau ada istirahat.'),
+    hint('Jam tutup yang lebih kecil dari jam buka berarti lewat tengah malam, jam yang sama berarti 24 jam. Isi rentang kedua kalau ada istirahat.'),
     fSalin,
     URUT_HARI.map((i) => h('fieldset', {}, h('legend', {}, HARI[i]), baris[i].f1,
       h('div', { class: 'jam4' }, ...baris[i].jam.map((el, n) => field(['Buka', 'Tutup', 'Buka lagi', 'Tutup lagi'][n], el))))),
@@ -106,7 +106,7 @@ function formTempat(t) {
     d.usaha.jenis === 'lapangan' || !d.pekerja.length ? null : field('Pekerja yang biasa di sini', fOrang, 'Dipakai untuk komisi.'),
     t ? fAktif : null,
   ], 'Simpan', () => {
-    const isi = { id: t?.id || idBaru(), nama: wajib(fNama, 'Nama', PANJANG.tempat), aktif: aktif.checked, pekerja: fOrang.value };
+    const isi = { id: t?.id || idPendek(), nama: wajib(fNama, 'Nama', PANJANG.tempat), aktif: aktif.checked, pekerja: fOrang.value };
     ubah((x) => {
       const i = x.tempat.findIndex((y) => y.id === isi.id);
       if (i >= 0) x.tempat[i] = isi;
@@ -172,7 +172,7 @@ function formLayanan(l) {
     const terpilih = pilih.filter((x) => x[1].checked).map((x) => x[0]);
     if (pilih.length && !terpilih.length) throw new Error('Pilih minimal satu yang bisa mengerjakan.');
     const isi = {
-      id: l?.id || idBaru(), nama: wajib(fNama, 'Nama', PANJANG.layanan), jenis: sewa ? 'sewa' : 'layanan', harga: uang(fHarga, 'Harga'),
+      id: l?.id || idPendek(), nama: wajib(fNama, 'Nama', PANJANG.layanan), jenis: sewa ? 'sewa' : 'layanan', harga: uang(fHarga, 'Harga'),
       jeda: kelipatan5(angka(fJeda, 'Jeda', 0, 240), 'Jeda'), tempat: terpilih.length === pilih.length ? [] : terpilih,
     };
     if (sewa) Object.assign(isi, { step: Number(fStep.value), min: angka(fMin, 'Lama minimal', 30, 1440), max: angka(fMax, 'Lama maksimal', 30, 1440), tarif: tarif.baca() });
@@ -209,7 +209,7 @@ function formPekerja(p) {
     hint('Pekerjaan yang sudah selesai tidak berubah. Booking yang sudah ada memakai komisi saat dibuat, kecuali kamu pilih yang terbaru waktu menandai selesai.'),
   ], 'Simpan', () => {
     const isi = {
-      id: p?.id || idBaru(), nama: wajib(fNama, 'Nama', PANJANG.tempat), aktif: aktif.checked, bawaan: komisi(fJenis.value, fNilai, 'Komisi'),
+      id: p?.id || idPendek(), nama: wajib(fNama, 'Nama', PANJANG.tempat), aktif: aktif.checked, bawaan: komisi(fJenis.value, fNilai, 'Komisi'),
       persenProduk: angka(fProduk, 'Komisi produk', 0, 100),
       khusus: Object.fromEntries(khusus.filter((x) => x.jenis.value).map((x) => [x.id, komisi(x.jenis.value, x.nilai, 'Komisi per layanan')])),
     };

@@ -23,7 +23,7 @@ const jamAcak = (r) => {
 // Dunia acak yang sah: semua booking dibuat lewat buatBooking sehingga tidak saling bentrok.
 function dunia(r) {
   const tps = Array.from({ length: r.int(1, 4) }, (_, i) => tempat(`t${i}`, { pekerja: 'p1' }));
-  const lays = [layanan({ durasi: r.int(1, 24) * 5, jeda: r.int(0, 6) * 5 }), layanan({ id: 'l2', durasi: r.int(1, 36) * 5, jeda: r.int(0, 3) * 5 }), sewa({ jeda: r.int(0, 2) * 5 })];
+  const lays = [layanan({ tempat: tps.length > 1 && r() < 0.5 ? [tps[0].id] : [], durasi: r.int(1, 24) * 5, jeda: r.int(0, 6) * 5 }), layanan({ id: 'l2', durasi: r.int(1, 36) * 5, jeda: r.int(0, 3) * 5 }), sewa({ jeda: r.int(0, 2) * 5, tarif: [{ hari: [0, 1, 2, 3, 4, 5, 6].filter(() => r() < 0.5).concat(r.int(0, 6)).filter((v, i, x) => x.indexOf(v) === i).sort((p, q) => p - q), dari: r.int(0, 200) * 5, sampai: 1440, harga: r.int(1, 500000) }] })];
   const d = contohData({ usaha: usaha({ kelipatan: r.pilih([15, 30, 60]) }), tempat: tps, layanan: lays, riwayat: [] });
   d.jam = Array.from({ length: 7 }, () => jamAcak(r));
   d.libur = r() < 0.5 ? [geserHari(HARI_INI, r.int(-20, 5))] : [];
@@ -33,7 +33,7 @@ function dunia(r) {
   for (let i = 0; i < 260; i++) {
     const hari = geserHari(HARI_INI, r.int(-32, 5));
     const lay = r.pilih(lays);
-    const t = r.pilih(tps).id;
+    const t = lay.tempat.length ? r.pilih(lay.tempat) : r.pilih(tps).id;
     try {
       if (r() < 0.08) {
         const a = r.int(0, 280) * 5;
@@ -202,13 +202,19 @@ test('acak: bolak-balik tautan, pelanggan melihat tawaran yang sama dengan pemil
     assert.equal(t.usaha, d.usaha.nama);
     assert.equal(t.n, x.n);
     if (x.n === 14) penuh += 1;
+    for (const l of t.layanan) {
+      const asli = d.layanan.find((y) => y.id === l.id);
+      assert.deepEqual({ ...l, tempat: undefined }, { ...asli, tempat: undefined }, `benih ${benih}`);
+      assert.deepEqual(l.tempat, asli.tempat.length ? asli.tempat : d.tempat.map((y) => y.id));
+    }
     for (let i = 0; i < t.n; i++) {
       const hari = geserHari(HARI_INI, i);
       for (const l of t.layanan) {
         const lama = l.jenis === 'sewa' ? l.min : l.durasi;
         const ids = t.tempat.map((y) => y.id);
-        const pelanggan = tawaran({ jam: t.jam, libur: t.libur, hari, kelipatan: t.kelipatan, durasi: lama, jeda: l.jeda, tempat: ids, sibuk: t.sibuk });
-        assert.deepEqual(pelanggan, tawaranPemilik(d, { hari, durasi: lama, jeda: l.jeda, tempat: ids }), `benih ${benih} ${hari}`);
+        const boleh = ids.filter((y) => l.tempat.includes(y));
+        const pelanggan = tawaran({ jam: t.jam, libur: t.libur, hari, kelipatan: t.kelipatan, durasi: lama, jeda: l.jeda, tempat: boleh, sibuk: t.sibuk });
+        assert.deepEqual(pelanggan, tawaranPemilik(d, { hari, durasi: lama, jeda: l.jeda, tempat: boleh }), `benih ${benih} ${hari}`);
         if (l.jenis === 'sewa') assert.equal(hargaSewa(l, hari, 600, lama).total, hargaSewa(d.layanan.find((y) => y.id === l.id), hari, 600, lama).total);
       }
     }
