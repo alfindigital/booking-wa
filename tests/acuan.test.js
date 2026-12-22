@@ -2,12 +2,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { contohData, sewa, usaha, HARI_INI, layanan, tempat } from './helpers.js';
-import { buatBooking, tawaranPemilik, selesaikan, bukaLagi, ubahStatus, pindah, tambahTutup, diLuarJam, jamTerdekat, catatRiwayat, periksaPesan, terimaPesan, buangLama } from '../js/buku.js';
+import { buatBooking, tawaranPemilik, selesaikan, bukaLagi, ubahStatus, pindah, tambahTutup, diLuarJam, jamTerdekat, catatRiwayat, periksaPesan, terimaPesan, buangLama, jamPindah, isianSelesai, ketentuanBeku } from '../js/buku.js';
+import { susunPilihan, rentangTutup } from '../js/jadwal.js';
 import { buatPesan, bacaPesan, buatKode } from '../js/pesan.js';
 import { hargaSewa } from '../js/tarif.js';
 import { hitungKomisi, slip } from '../js/komisi.js';
 import { mutlak, kini, tulisJadwal } from '../js/waktu.js';
-import { nomorWa, linkWa, bacaRupiah } from '../js/uang.js';
+import { nomorWa, linkWa, bacaRupiah, wajibRupiah } from '../js/uang.js';
 import { selCsv, rapikan } from '../js/teks.js';
 import { bacaData } from '../js/skema.js';
 
@@ -254,4 +255,118 @@ test('nama penuh emoji dari pesan tetap bisa disimpan', () => {
   const b = terimaPesan(d, p, { nama: p.nama }, SEKARANG, 'b1');
   assert.equal(Array.from(b.nama).length, 40);
   assert.deepEqual(bacaData(d).baru, []);
+});
+
+test('pindah: jam booking sendiri selalu ada di pilihan walau tidak pas dengan jarak antar jam', () => {
+  const d = contohData({ usaha: { ...contohData().usaha, kelipatan: 15 } });
+  const b = booking(d, { mulai: 855 }); // 14.15
+  d.usaha.kelipatan = 60;
+  const asal = jamPindah(d, b, { tempat: 't1', hari: HARI_INI });
+  assert.ok(asal.includes(855) && asal.includes(840) && asal.includes(900));
+  assert.deepEqual(asal, [...asal].sort((x, y) => x - y));
+  assert.equal(susunPilihan(asal.map((m) => [m, m]), b.mulai, 'Pilih jam').nilai, 855);
+  assert.ok(jamPindah(d, b, { tempat: 't2', hari: HARI_INI }).includes(855), 'ganti tempat saja: jam tetap');
+  booking(d, { tempat: 't2', mulai: 840, nama: 'Budi' }, 'b2');
+  assert.ok(!jamPindah(d, b, { tempat: 't2', hari: HARI_INI }).includes(855), 'tempat lain terisi');
+  assert.deepEqual(jamPindah(d, b, { tempat: '', hari: HARI_INI }), []);
+  assert.throws(() => pindah(d, 'b1', { tempat: 't1', hari: HARI_INI, mulai: 855 }), /Belum ada yang diubah/);
+  d.jam = d.jam.map(() => [[540, 600]]); // jam buka dipersempit: jam sekarang tetap tampil
+  assert.ok(jamPindah(d, b, { tempat: 't1', hari: HARI_INI }).includes(855));
+});
+
+test('pilihan yang hilang tidak diganti diam-diam dengan yang pertama', () => {
+  const jam = [[540, '09.00'], [600, '10.00']];
+  assert.equal(susunPilihan(jam, undefined, 'Pilih').nilai, 540);
+  assert.equal(susunPilihan(jam, '600', 'Pilih').nilai, '600');
+  for (const mau of [570, '']) {
+    const x = susunPilihan(jam, mau, 'Pilih jam');
+    assert.equal(x.nilai, '');
+    assert.deepEqual(x.pilihan[0], ['', 'Pilih jam']);
+  }
+  assert.deepEqual(susunPilihan([], undefined, 'Kosong'), { pilihan: [['', 'Kosong']], nilai: '' });
+});
+
+test('harga dengan titik yang salah tempat ditolak, bukan dibaca jadi angka lain', () => {
+  for (const s of ['1.5', '15.00', '50.000.00', '5.0000', '.500', '1,5', '', '-1', '12a']) assert.throws(() => wajibRupiah(s, 'Harga'), /Harga/, s);
+  assert.equal(wajibRupiah('50.000', 'Harga'), 50000);
+  assert.equal(wajibRupiah('Rp 1.250.000', 'Harga'), 1250000);
+  assert.equal(wajibRupiah('', 'DP', 0), 0);
+  assert.throws(() => wajibRupiah('1.5', 'DP', 0), /DP/);
+});
+
+test('buka lagi: formulir terisi angka terakhir dan komisi beku tidak ikut tarif baru', () => {
+  const d = contohData();
+  const b = booking(d); // disalin untuk p1
+  selesaikan(d, 'b1', { harga: 60000, diskon: 5000, tip: 3000, produk: 20000, pekerja: 'p2' }, SEKARANG);
+  const awal = structuredClone(b.akhir);
+  d.pekerja[1].bawaan.nilai = 9000;
+  d.pekerja[0].bawaan.nilai = 10;
+  bukaLagi(d, 'b1', 'salah tip', SEKARANG);
+  assert.deepEqual(isianSelesai(d, b), { harga: 60000, diskon: 5000, tip: 3000, produk: 20000, pekerja: 'p2' });
+  assert.equal(bacaData(structuredClone(d)).baru.length, 0, 'bentuk sah');
+  assert.deepEqual(bacaData(structuredClone(d)).data.booking[0].dulu, b.dulu);
+  assert.equal(ketentuanBeku(b, 'p1').nilai, 40);
+  selesaikan(d, 'b1', isianSelesai(d, b), SEKARANG);
+  assert.deepEqual(b.akhir, awal);
+  assert.equal(b.dulu, null);
+  bukaLagi(d, 'b1', 'pakai tarif baru', SEKARANG);
+  selesaikan(d, 'b1', { ...isianSelesai(d, b), terbaru: true }, SEKARANG);
+  assert.equal(b.akhir.jasa, 9000);
+});
+
+test('buka lagi tanpa pekerja tetap tanpa pekerja; pindah tempat memakai pekerja tempat baru', () => {
+  const d = contohData();
+  const b = booking(d);
+  selesaikan(d, 'b1', { harga: 50000 }, SEKARANG);
+  bukaLagi(d, 'b1', 'salah harga', SEKARANG);
+  assert.equal(isianSelesai(d, b).pekerja, '');
+  d.tempat[1].pekerja = 'p2';
+  pindah(d, 'b1', { tempat: 't2', hari: HARI_INI, mulai: 600 });
+  assert.equal(isianSelesai(d, b).pekerja, 'p2');
+});
+
+test('pindah tempat dengan pekerja yang sama tidak mengganti komisi yang sudah disalin', () => {
+  const d = contohData();
+  const b = booking(d);
+  d.tempat[1].pekerja = 'p1';
+  d.pekerja[0].bawaan.nilai = 10;
+  pindah(d, 'b1', { tempat: 't2', hari: HARI_INI, mulai: 600 });
+  assert.equal(b.syarat.nilai, 40);
+});
+
+test('cadangan lama tanpa angka terakhir tetap terbaca', () => {
+  const d = contohData();
+  booking(d);
+  delete d.booking[0].dulu;
+  const x = bacaData(d);
+  assert.equal(x.baru.length, 0);
+  assert.equal(x.data.booking[0].dulu, null);
+});
+
+test('tutup jam dini hari dari halaman hari buka menutup malam itu, bukan pagi sebelumnya', () => {
+  const jumat = '2026-12-25';
+  const d = contohData();
+  d.jam = d.jam.map(() => [[1080, 1560]]); // 18.00 sampai 02.00
+  assert.deepEqual(rentangTutup(d.jam, [], jumat, 60, 120), { mulai: 1500, sampai: 1560 });
+  assert.deepEqual(rentangTutup(d.jam, [], jumat, 1140, 1200), { mulai: 1140, sampai: 1200 });
+  assert.deepEqual(rentangTutup(d.jam, [], jumat, 1380, 1500), { mulai: 1380, sampai: 1500 });
+  assert.deepEqual(rentangTutup(d.jam, [jumat], jumat, 60, 120), { mulai: 60, sampai: 120 }, 'hari libur');
+  const siang = d.jam.map(() => [[0, 1440]]);
+  assert.deepEqual(rentangTutup(siang, [], jumat, 60, 120), { mulai: 60, sampai: 120 }, 'buka 24 jam: pagi hari itu');
+  const slot = () => tawaranPemilik(d, { hari: jumat, durasi: 60, jeda: 0, tempat: ['t1'] }).map((x) => x.mulai);
+  assert.ok(slot().includes(1500));
+  tambahTutup(d, { tempat: '', hari: jumat, ...rentangTutup(d.jam, [], jumat, 60, 120) }, 'x1');
+  assert.ok(!slot().includes(1500) && slot().includes(1440));
+  assert.equal(bacaData(structuredClone(d)).baru.length, 0);
+});
+
+test('pesan dari booking yang dibatalkan boleh diterima lagi, dengan catatan', () => {
+  const d = contohData();
+  const p = { layanan: 'l1', tempat: 't1', hari: HARI_INI, mulai: 600, durasi: 45, harga: 50000, nama: 'Andi', kode: 'ABCD' };
+  assert.deepEqual(periksaPesan(d, p, SEKARANG).catatan, []);
+  terimaPesan(d, p, { nama: 'Andi' }, SEKARANG, 'b1');
+  ubahStatus(d, 'b1', 'batal', HARI_INI);
+  const c = periksaPesan(d, p, SEKARANG);
+  assert.equal(c.bisa, true);
+  assert.match(c.catatan.join(' '), /pernah diterima atas nama Andi, lalu dibatalkan/);
 });

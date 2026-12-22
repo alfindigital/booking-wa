@@ -20,6 +20,13 @@ export function bacaRupiah(teks) {
   const n = Number(s);
   return n <= MAKS_RUPIAH ? n : null;
 }
+// Isian rupiah di formulir: kosong = bawaan (kalau ada), isian tidak jelas ditolak, tidak ditebak.
+export function wajibRupiah(teks, label, bawaan) {
+  if (String(teks ?? '').trim() === '' && bawaan !== undefined) return bawaan;
+  const n = bacaRupiah(teks);
+  if (n === null) throw new Error(`${label} harus angka rupiah, mis. 50000 atau 50.000.`);
+  return n;
+}
 
 // "0812-0000-0001" -> "6281200000001". Nomor berawalan + sudah punya kode negara, jangan ditambah 62.
 export function nomorWa(teks) {

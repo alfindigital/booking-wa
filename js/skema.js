@@ -93,6 +93,12 @@ function AKHIR(v) {
   return x.diskon <= x.harga ? x : gagal('Diskon melebihi harga.');
 }
 
+// Angka selesai terakhir sebelum "Buka lagi", dipakai mengisi ulang formulir. k = ketentuan komisi yang tetap dibekukan.
+const DULU = bentuk({
+  harga: ['Harga', int(0, MAKS_RUPIAH)], diskon: ['Diskon', int(0, MAKS_RUPIAH)], tip: ['Tip', int(0, MAKS_RUPIAH)], produk: ['Penjualan produk', int(0, MAKS_RUPIAH)],
+  pekerja: ['Pekerja', idAtauKosong], k: ['Ketentuan komisi', atauNull(SYARAT)],
+});
+
 export function BOOKING(v) {
   const x = bentuk({
     id: ['Booking', id], tempat: ['Tempat', id], layanan: ['Layanan', id], namaLayanan: ['Nama layanan', nama(PANJANG.layanan)],
@@ -100,7 +106,7 @@ export function BOOKING(v) {
     harga: ['Harga', int(0, MAKS_RUPIAH)], nama: ['Nama pelanggan', nama(PANJANG.orang)], wa: ['Nomor pelanggan', (w) => (w === '' || nomorSah(w) ? w : gagal('Nomor pelanggan tidak sah.'))],
     catatan: ['Catatan', teks(PANJANG.catatan)], kode: ['Kode pesan', teks(100)], status: ['Status', pilih(...Object.keys(STATUS))],
     dp: ['DP', atauNull(bentuk({ jumlah: ['Jumlah DP', int(1, MAKS_RUPIAH)], cara: ['Cara DP', teks(30)] }))],
-    syarat: ['Ketentuan komisi', atauNull(SYARAT)], akhir: ['Hasil', atauNull(AKHIR)],
+    syarat: ['Ketentuan komisi', atauNull(SYARAT)], akhir: ['Hasil', atauNull(AKHIR)], dulu: ['Angka sebelum dibuka lagi', atauNull(DULU)],
     jejak: ['Jejak', daftar(bentuk({ kapan: ['Waktu', int(0, 1e9)], alasan: ['Alasan', nama(PANJANG.alasan)], lama: ['Angka lama', teks(200)] }), 0, BATAS.jejak)],
   })(v);
   if ((x.status === 'selesai') !== (x.akhir !== null)) gagal('Status selesai dan angkanya tidak cocok.');

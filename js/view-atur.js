@@ -1,7 +1,7 @@
 // Pengaturan: usaha, jam buka, libur, tempat, layanan dan tarif, pekerja dan komisi.
 import { h, button, link, hint, actions, pageHead, section, field, textInput, numInput, select, toast, formDialog, fold } from './ui.js';
 import { app, aksi, ubah, hariIni, idPendek } from './ctx.js';
-import { rupiah, nomorWa, bacaUtuh } from './uang.js';
+import { rupiah, nomorWa, bacaUtuh, wajibRupiah } from './uang.js';
 import { rapikan } from './teks.js';
 import { HARI, bacaJam, isiJam, tulisJam, tulisHari, tulisLama, namaZona, zonaHp, hariSah } from './waktu.js';
 import { PANJANG, BATAS } from './skema.js';
@@ -15,12 +15,7 @@ const angka = (input, label, lo, hi) => {
   return n;
 };
 const kelipatan5 = (n, label) => { if (n % 5) throw new Error(`${label} harus kelipatan 5 menit.`); return n; };
-const uang = (input, label) => {
-  const s = input.value.trim().replace(/^rp\.?\s*/i, '').replace(/\./g, '');
-  const n = bacaUtuh(s, 0, 999999999);
-  if (n === null) throw new Error(`${label}: isi rupiah, mis. 50000.`);
-  return n;
-};
+const uang = (input, label) => wajibRupiah(input.value, label);
 const centang = (label, checked) => {
   const el = h('input', { type: 'checkbox', checked });
   return [el, h('label', { class: 'centang' }, el, h('span', {}, label))];
@@ -206,7 +201,7 @@ function formPekerja(p) {
     field('Nama', fNama), field('Komisi umum', fJenis), field('Nilai komisi umum', fNilai, 'Persen 0 sampai 100, atau rupiah.'), field('Komisi penjualan produk (persen)', fProduk),
     khusus.length ? h('details', { class: 'fold' }, h('summary', {}, 'Komisi beda per layanan'), khusus.map((x) => x.el)) : null,
     p ? fAktif : null,
-    hint('Pekerjaan yang sudah selesai tidak berubah. Booking yang sudah ada memakai komisi saat dibuat, kecuali kamu pilih yang terbaru waktu menandai selesai.'),
+    hint('Pekerjaan yang sudah selesai tidak berubah. Booking yang sudah ada memakai komisi saat dibuat, selama pekerjanya sama. Kalau pekerjanya diganti, dipakai komisi yang berlaku waktu ditandai selesai.'),
   ], 'Simpan', () => {
     const isi = {
       id: p?.id || idPendek(), nama: wajib(fNama, 'Nama', PANJANG.tempat), aktif: aktif.checked, bawaan: komisi(fJenis.value, fNilai, 'Komisi'),

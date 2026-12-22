@@ -1,12 +1,12 @@
 // Buku booking harian per tempat, tambah, selesai, pindah, tutup rentang. Juga layar mulai.
 import { h, button, link, hint, actions, pageHead, section, field, textInput, numInput, select, toast, formDialog, tombolWa, salin } from './ui.js';
 import { app, aksi, ubah, sekarang, hariIni, tanggalAktif, pilihTanggal, idBaru, hooks, mulaiContoh } from './ctx.js';
-import { tawaranPemilik, buatBooking, pindah, ubahStatus, selesaikan, bukaLagi, tambahTutup, diLuarJam, tempatAktif, tempatUntuk, namaTempat, ketentuanKini } from './buku.js';
-import { pilihanLama } from './jadwal.js';
+import { tawaranPemilik, buatBooking, pindah, ubahStatus, selesaikan, bukaLagi, tambahTutup, diLuarJam, tempatAktif, tempatUntuk, namaTempat, ketentuanKini, ketentuanBeku, isianSelesai, jamPindah } from './buku.js';
+import { pilihanLama, susunPilihan, rentangTutup } from './jadwal.js';
 import { hargaLayanan } from './tarif.js';
 import { hitungKomisi, tulisKetentuan } from './komisi.js';
 import { teksKonfirmasi } from './pesan.js';
-import { rupiah, bacaRupiah, nomorWa } from './uang.js';
+import { rupiah, bacaRupiah, nomorWa, wajibRupiah } from './uang.js';
 import { tulisJam, tulisHari, tulisJadwal, tulisLama, geserHari, hariSah, bacaJam } from './waktu.js';
 import { STATUS, PANJANG } from './skema.js';
 import { formUsaha } from './view-atur.js';
@@ -26,13 +26,7 @@ export function viewMulai() {
   ];
 }
 
-// Isian rupiah: kosong = bawaan (kalau boleh), isian tidak jelas ditolak, tidak jadi 0.
-export function angkaRupiah(input, label, bawaan) {
-  if (input.value.trim() === '' && bawaan !== undefined) return bawaan;
-  const n = bacaRupiah(input.value);
-  if (n === null) throw new Error(`${label} harus angka rupiah, mis. 50000.`);
-  return n;
-}
+export const angkaRupiah = (input, label, bawaan) => wajibRupiah(input.value, label, bawaan);
 export function isiNomor(input) {
   if (!input.value.trim()) return '';
   const n = nomorWa(input.value);
@@ -40,10 +34,14 @@ export function isiNomor(input) {
   return n;
 }
 
-const isiSelect = (el, options, mau) => {
-  el.replaceChildren(...options.map(([v, l]) => h('option', { value: v }, l)));
-  if (options.some(([v]) => String(v) === String(mau))) el.value = mau;
+const isiSelect = (el, options, mau, ajakan) => {
+  const { pilihan, nilai } = susunPilihan(options, mau, ajakan);
+  el.replaceChildren(...pilihan.map(([v, l]) => h('option', { value: v }, l)));
+  el.value = nilai;
 };
+// Nilai yang sedang tampil, atau nilai awal kalau daftarnya belum pernah diisi.
+const nilaiKini = (el, awal) => (el.options.length ? el.value : awal);
+const labelJam = (m) => tulisJam(m) + (m >= 1440 ? ' (dini hari)' : '');
 
 // Tambah booking manual (datang langsung atau telepon).
 export function formBooking(awal = {}) {
@@ -65,17 +63,17 @@ export function formBooking(awal = {}) {
   const lay = () => d.layanan.find((l) => l.id === fLay.value);
   const lama = () => (lay().jenis === 'sewa' ? Number(fLama.value) : lay().durasi);
 
-  const segar = (mauTempat, mauJam) => {
+  const segar = () => {
     const l = lay();
     bidangLama.hidden = l.jenis !== 'sewa';
-    if (l.jenis === 'sewa') isiSelect(fLama, pilihanLama(l).map((m) => [m, tulisLama(m)]), fLama.value || awal.durasi);
-    isiSelect(fTempat, tempatUntuk(d, l).map((t) => [t, namaTempat(d, t)]), mauTempat || fTempat.value);
-    const slot = hariSah(fHari.value) ? tawaranPemilik(d, { hari: fHari.value, durasi: lama(), jeda: l.jeda, tempat: [fTempat.value] }) : [];
-    isiSelect(fJam, slot.length ? slot.map((x) => [x.mulai, tulisJam(x.mulai) + (x.mulai >= 1440 ? ' (dini hari)' : '')]) : [['', 'Tidak ada jam kosong']], mauJam ?? fJam.value);
+    if (l.jenis === 'sewa') isiSelect(fLama, pilihanLama(l).map((m) => [m, tulisLama(m)]), nilaiKini(fLama, awal.durasi), 'Pilih lama sewa');
+    isiSelect(fTempat, tempatUntuk(d, l).map((t) => [t, namaTempat(d, t)]), nilaiKini(fTempat, awal.tempat), `Pilih ${d.usaha.sebutan}`);
+    const slot = hariSah(fHari.value) && fTempat.value && lama() ? tawaranPemilik(d, { hari: fHari.value, durasi: lama(), jeda: l.jeda, tempat: [fTempat.value] }) : [];
+    isiSelect(fJam, slot.map((x) => [x.mulai, labelJam(x.mulai)]), nilaiKini(fJam, awal.mulai ?? ''), slot.length ? 'Pilih jam' : 'Tidak ada jam kosong');
     harga.textContent = fJam.value === '' ? '' : `Harga: ${rupiah(hargaLayanan(l, fHari.value, Number(fJam.value), lama()))}`;
   };
-  for (const el of [fLay, fLama, fTempat, fHari, fJam]) el.addEventListener('change', () => segar());
-  segar(awal.tempat, awal.mulai);
+  for (const el of [fLay, fLama, fTempat, fHari, fJam]) el.addEventListener('change', segar);
+  segar();
 
   formDialog('Tambah booking', [
     field('Layanan', fLay), bidangLama, field(d.usaha.sebutan, fTempat), field('Tanggal', fHari), field('Jam mulai', fJam), harga,
@@ -103,23 +101,25 @@ export const konfirmasiUntuk = (d, b) => teksKonfirmasi({
 
 function formSelesai(b) {
   const d = app.store.data;
-  const orang = d.usaha.jenis === 'lapangan' ? [] : d.pekerja.filter((p) => p.aktif || p.id === b.syarat?.pekerja);
-  const awalPekerja = b.syarat?.pekerja || d.tempat.find((t) => t.id === b.tempat)?.pekerja || '';
-  const fHarga = numInput(String(b.harga));
-  const fDiskon = numInput('');
-  const fTip = numInput('');
-  const fProduk = numInput('');
+  const isian = isianSelesai(d, b);
+  const awalPekerja = isian.pekerja;
+  const orang = d.usaha.jenis === 'lapangan' ? [] : d.pekerja.filter((p) => p.aktif || p.id === awalPekerja || ketentuanBeku(b, p.id));
+  const isiAwal = (n) => (n ? String(n) : '');
+  const fHarga = numInput(String(isian.harga));
+  const fDiskon = numInput(isiAwal(isian.diskon));
+  const fTip = numInput(orang.length ? isiAwal(isian.tip) : '');
+  const fProduk = numInput(isiAwal(isian.produk));
   const fOrang = select(orang.some((p) => p.id === awalPekerja) ? awalPekerja : '', [['', 'Tanpa komisi'], ...orang.map((p) => [p.id, p.nama])]);
   const fBaru = h('input', { type: 'checkbox' });
   const pilihBaru = h('label', { class: 'centang' }, fBaru, h('span', {}));
   const info = h('p', { class: 'note', 'aria-live': 'polite' });
   const segar = () => {
     const pid = fOrang.value;
-    const beku = b.syarat?.pekerja === pid ? b.syarat : null;
+    const beku = ketentuanBeku(b, pid);
     const kiniK = pid ? ketentuanKini(d, pid, b.layanan) : null;
     const beda = beku && kiniK && JSON.stringify([beku.jenis, beku.nilai, beku.persenProduk, beku.dasar]) !== JSON.stringify([kiniK.jenis, kiniK.nilai, kiniK.persenProduk, kiniK.dasar]);
     pilihBaru.hidden = !beda;
-    if (beda) pilihBaru.lastChild.textContent = `Pakai komisi terbaru (${tulisKetentuan(kiniK, rupiah)}), bukan yang berlaku saat booking dibuat`;
+    if (beda) pilihBaru.lastChild.textContent = `Pakai komisi terbaru (${tulisKetentuan(kiniK, rupiah)}), bukan yang dibekukan (${tulisKetentuan(beku, rupiah)})`;
     else fBaru.checked = false;
     const k = !fBaru.checked && beku ? beku : kiniK;
     const [harga, diskon, produk] = [fHarga, fDiskon, fProduk].map((f) => (f.value.trim() === '' ? 0 : bacaRupiah(f.value)));
@@ -132,6 +132,7 @@ function formSelesai(b) {
   segar();
   formDialog('Selesai', [
     h('p', {}, `${b.nama}, ${b.namaLayanan}`),
+    b.dulu ? hint('Terisi dari angka selesai yang terakhir. Ubah yang salah saja.') : null,
     field('Harga sebelum diskon', fHarga), field('Diskon (boleh kosong)', fDiskon),
     b.dp ? hint(`DP tercatat ${rupiah(b.dp.jumlah)}. Harga di atas adalah harga penuh, termasuk DP.`) : null,
     orang.length ? [field('Dikerjakan oleh', fOrang), pilihBaru, field('Tip untuk pekerja (boleh kosong)', fTip), field('Penjualan produk (boleh kosong)', fProduk), info]
@@ -151,14 +152,16 @@ function formPindah(b) {
   const d = app.store.data;
   const lay = d.layanan.find((l) => l.id === b.layanan);
   const tempat = lay ? tempatUntuk(d, lay) : tempatAktif(d).map((t) => t.id);
-  const fTempat = select(tempat.includes(b.tempat) ? b.tempat : tempat[0], tempat.map((t) => [t, namaTempat(d, t)]));
+  const fTempat = select('', []);
+  isiSelect(fTempat, tempat.map((t) => [t, namaTempat(d, t)]), b.tempat, `Pilih ${d.usaha.sebutan}`);
   const fHari = h('input', { type: 'date', value: b.hari });
   const fJam = select('', []);
   const fHarga = h('input', { type: 'checkbox' });
   const ganti = h('label', { class: 'centang' }, fHarga, h('span', {}));
   const segar = () => {
-    const slot = hariSah(fHari.value) ? tawaranPemilik(d, { hari: fHari.value, durasi: b.durasi, jeda: b.jeda, tempat: [fTempat.value], kecuali: b.id }) : [];
-    isiSelect(fJam, slot.length ? slot.map((x) => [x.mulai, tulisJam(x.mulai)]) : [['', 'Tidak ada jam kosong']], fJam.value || b.mulai);
+    const jam = hariSah(fHari.value) ? jamPindah(d, b, { tempat: fTempat.value, hari: fHari.value }) : [];
+    const semula = fTempat.value === b.tempat && fHari.value === b.hari;
+    isiSelect(fJam, jam.map((m) => [m, labelJam(m) + (semula && m === b.mulai ? ', jam sekarang' : '')]), nilaiKini(fJam, b.mulai), jam.length ? 'Pilih jam' : 'Tidak ada jam kosong');
     const h2 = lay && b.jenis === 'sewa' && fJam.value !== '' ? hargaLayanan(lay, fHari.value, Number(fJam.value), b.durasi) : b.harga;
     ganti.hidden = h2 === b.harga;
     if (ganti.hidden) fHarga.checked = false;
@@ -204,7 +207,7 @@ export function detail(b) {
   } else if (b.status === 'selesai') {
     tombol.push(button('Buka lagi', lanjut(() => {
       const fAlasan = textInput('', { maxlength: PANJANG.alasan });
-      formDialog('Buka lagi', [h('p', {}, 'Komisi dan angka selesai dihapus dari slip, lalu kamu isi ulang. Angka lama dicatat di jejak.'), field('Alasan', fAlasan)], 'Buka lagi', () => {
+      formDialog('Buka lagi', [h('p', {}, 'Angka selesai dikeluarkan dari slip. Perbaiki yang salah, lalu tandai selesai lagi. Angka lama dicatat di jejak.'), field('Alasan', fAlasan)], 'Buka lagi', () => {
         ubah((x) => bukaLagi(x, b.id, fAlasan.value, sekarang().menit));
         toast('Dibuka lagi.');
       });
@@ -235,13 +238,26 @@ function formTutup(hari) {
   const fDari = h('input', { type: 'time', step: 300 });
   const fSampai = h('input', { type: 'time', step: 300 });
   const fCat = textInput('', { maxlength: PANJANG.catatan, placeholder: 'istirahat' });
-  formDialog('Tutup jam', [field(d.usaha.sebutan, fTempat), field('Tanggal', fHari), field('Dari jam', fDari), field('Sampai jam', fSampai, 'Kalau lebih kecil dari jam mulai, dianggap lewat tengah malam.'), field('Keterangan', fCat)], 'Tutup jam ini', () => {
+  const info = h('p', { class: 'note', 'aria-live': 'polite', hidden: true });
+  // Jam sesudah tengah malam dari hari buka ini disimpan sebagai lanjutan hari itu. Tanggal kalendernya selalu ditampilkan.
+  const rentang = () => {
     const a = bacaJam(fDari.value);
     let z = bacaJam(fSampai.value);
-    if (a === null || z === null || !hariSah(fHari.value)) throw new Error('Isi tanggal dan kedua jam.');
-    if (a % 5 || z % 5) throw new Error('Pakai kelipatan 5 menit.');
+    if (a === null || z === null || !hariSah(fHari.value)) return null;
     if (z <= a) z += 1440;
-    ubah((x) => tambahTutup(x, { tempat: fTempat.value, hari: fHari.value, mulai: a, sampai: z, catatan: fCat.value }, idBaru()));
+    return rentangTutup(d.jam, d.libur, fHari.value, a, z);
+  };
+  const segar = () => {
+    const r = rentang();
+    info.hidden = !r;
+    info.textContent = r ? `Yang ditutup: ${tulisJadwal(fHari.value, r.mulai, r.sampai - r.mulai)}.` : '';
+  };
+  for (const el of [fHari, fDari, fSampai]) el.addEventListener('input', segar);
+  formDialog('Tutup jam', [field(d.usaha.sebutan, fTempat), field('Tanggal', fHari), field('Dari jam', fDari), field('Sampai jam', fSampai, 'Kalau lebih kecil dari jam mulai, dianggap lewat tengah malam.'), info, field('Keterangan', fCat)], 'Tutup jam ini', () => {
+    const r = rentang();
+    if (!r) throw new Error('Isi tanggal dan kedua jam.');
+    if (r.mulai % 5 || r.sampai % 5) throw new Error('Pakai kelipatan 5 menit.');
+    ubah((x) => tambahTutup(x, { tempat: fTempat.value, hari: fHari.value, mulai: r.mulai, sampai: r.sampai, catatan: fCat.value }, idBaru()));
     toast('Jam ditutup.');
   });
 }
@@ -275,7 +291,7 @@ export function viewBuku() {
         ...diHari.filter((b) => b.tempat === t.id).map((b) => [b.mulai, karcis(d, b)]),
         ...tutup.filter((x) => !x.tempat || x.tempat === t.id).map((x) => [x.mulai, h('li', { class: 'karcis karcis--tutup' },
           h('span', { class: 'karcis__jam' }, tulisJam(x.mulai), h('small', {}, tulisJam(x.sampai))),
-          h('span', { class: 'karcis__isi' }, h('strong', {}, 'Ditutup'), h('span', {}, x.catatan || (x.tempat ? '' : 'semua tempat'))),
+          h('span', { class: 'karcis__isi' }, h('strong', {}, x.mulai >= 1440 ? 'Ditutup, dini hari' : 'Ditutup'), h('span', {}, x.catatan || (x.tempat ? '' : 'semua tempat'))),
           button('Buka', () => aksi(() => { ubah((y) => { y.tutup = y.tutup.filter((z) => z.id !== x.id); }); toast('Jam dibuka.'); }), 'btn--small', { 'aria-label': `Buka lagi jam ${tulisJam(x.mulai)}` }))]),
       ].sort((a, b) => a[0] - b[0]);
       return section(t.nama, isi.length ? h('ol', { class: 'daftar' }, isi.map((x) => x[1])) : hint('Belum ada booking.'));

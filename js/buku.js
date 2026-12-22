@@ -48,6 +48,18 @@ function periksaSlot(data, { tempat, hari, mulai, durasi, jeda }, kecuali) {
   if (!bebas(sibukDari(data, kecuali), tempat, s, s + durasi + jeda)) gagal(`Bentrok: ${namaTempat(data, tempat)} sudah terisi di sekitar ${tulisJam(mulai)}, ${tulisHari(hari)}.`);
 }
 
+// Jam yang bisa dipilih saat memindah: tawaran biasa ditambah jam booking itu sendiri, walau tidak pas dengan
+// jarak antar jam sekarang. Di tempat dan tanggal semula jamnya selalu ada, supaya membuka formulir tidak menggeser apa pun.
+export function jamPindah(data, b, { tempat, hari }) {
+  if (!tempat) return [];
+  const jam = tawaranPemilik(data, { hari, durasi: b.durasi, jeda: b.jeda, tempat: [tempat], kecuali: b.id }).map((x) => x.mulai);
+  if (jam.includes(b.mulai)) return jam;
+  const s = mutlak(hari, b.mulai);
+  const semula = tempat === b.tempat && hari === b.hari;
+  if (semula || (dalamJam(data.jam, data.libur, hari, b.mulai, b.durasi) && bebas(sibukDari(data, b.id), tempat, s, s + b.durasi + b.jeda))) jam.push(b.mulai);
+  return jam.sort((x, y) => x - y);
+}
+
 export function buatBooking(data, isi, id) {
   if (data.booking.length >= BATAS.booking) gagal(`Buku penuh (${BATAS.booking} booking). Unduh cadangan, lalu buang yang lama di menu Data.`);
   const lay = data.layanan.find((x) => x.id === isi.layanan) || gagal('Pilih layanan dulu.');
@@ -59,7 +71,7 @@ export function buatBooking(data, isi, id) {
   const b = {
     id, tempat: isi.tempat, layanan: lay.id, namaLayanan: lay.nama, jenis: lay.jenis, hari: isi.hari, mulai: isi.mulai, durasi, jeda: lay.jeda,
     harga: hargaLayanan(lay, isi.hari, isi.mulai, durasi), nama, wa: isi.wa || '', catatan: rapikan(isi.catatan || '', PANJANG.catatan), kode: isi.kode || '',
-    status: 'jadwal', dp: isi.dp || null, syarat: syaratUntuk(data, isi.tempat, lay.id), akhir: null, jejak: [],
+    status: 'jadwal', dp: isi.dp || null, syarat: syaratUntuk(data, isi.tempat, lay.id), akhir: null, dulu: null, jejak: [],
   };
   data.booking.push(b);
   return b;
@@ -71,11 +83,20 @@ export function pindah(data, id, { tempat, hari, mulai, hargaBaru = false }) {
   const b = cari(data, id);
   if (b.status !== 'jadwal') gagal('Hanya booking yang dijadwalkan yang bisa dipindah.');
   const lay = data.layanan.find((x) => x.id === b.layanan);
+  if (tempat === b.tempat && hari === b.hari && mulai === b.mulai && !hargaBaru) gagal('Belum ada yang diubah.');
   if (!tempatAktif(data).some((t) => t.id === tempat) || (lay && !tempatUntuk(data, lay).includes(tempat))) gagal(`${data.usaha.sebutan} itu tidak bisa mengerjakan layanan ini.`);
   periksaSlot(data, { tempat, hari, mulai, durasi: b.durasi, jeda: b.jeda }, id);
-  if (tempat !== b.tempat) b.syarat = syaratUntuk(data, tempat, b.layanan);
+  if (tempat !== b.tempat) {
+    // Pekerja yang sama tetap memakai komisi yang sudah disalin saat booking dibuat.
+    const s = syaratUntuk(data, tempat, b.layanan);
+    if (s?.pekerja !== b.syarat?.pekerja) b.syarat = s;
+    if (b.dulu) b.dulu.pekerja = b.syarat?.pekerja ?? '';
+  }
   Object.assign(b, { tempat, hari, mulai });
-  if (hargaBaru && lay && b.jenis === 'sewa') b.harga = hargaLayanan(lay, hari, mulai, b.durasi);
+  if (hargaBaru && lay && b.jenis === 'sewa') {
+    b.harga = hargaLayanan(lay, hari, mulai, b.durasi);
+    if (b.dulu) b.dulu.harga = b.harga;
+  }
 }
 
 // Batal, tidak datang, atau dihidupkan lagi. Catatan tidak pernah dihapus.
@@ -90,6 +111,18 @@ export function ubahStatus(data, id, status, hariIni) {
   b.status = status;
 }
 
+// Ketentuan komisi yang sudah dibekukan untuk pekerja ini di booking ini: dari penyelesaian terakhir, lalu dari saat booking.
+export function ketentuanBeku(b, pekerjaId) {
+  if (!pekerjaId) return null;
+  if (b.dulu?.k?.pekerja === pekerjaId) return b.dulu.k;
+  return b.syarat?.pekerja === pekerjaId ? b.syarat : null;
+}
+// Isi awal formulir selesai. Sesudah "Buka lagi" memakai angka terakhir, bukan mulai dari awal.
+export function isianSelesai(data, b) {
+  if (b.dulu) return { harga: b.dulu.harga, diskon: b.dulu.diskon, tip: b.dulu.tip, produk: b.dulu.produk, pekerja: b.dulu.pekerja };
+  return { harga: b.harga, diskon: 0, tip: 0, produk: 0, pekerja: b.syarat?.pekerja || data.tempat.find((t) => t.id === b.tempat)?.pekerja || '' };
+}
+
 export function selesaikan(data, id, { harga, diskon = 0, tip = 0, produk = 0, pekerja = '', terbaru = false }, kiniMenit) {
   const b = cari(data, id);
   if (b.status === 'selesai') gagal('Booking ini sudah ditandai selesai.');
@@ -102,11 +135,13 @@ export function selesaikan(data, id, { harga, diskon = 0, tip = 0, produk = 0, p
   if (tip && !pekerja) gagal('Pilih pekerja yang menerima tip. Tanpa pekerja, tip tidak masuk slip siapa pun.');
   let k = null;
   if (pekerja) {
-    // Pekerja yang sama dengan saat booking memakai ketentuan yang disalin waktu itu.
-    k = !terbaru && b.syarat?.pekerja === pekerja ? { ...b.syarat } : ketentuanKini(data, pekerja, b.layanan) || gagal('Pekerja tidak ditemukan.');
+    // Ketentuan yang sudah dibekukan untuk pekerja ini tidak berubah kecuali pemilik meminta yang terbaru.
+    const beku = terbaru ? null : ketentuanBeku(b, pekerja);
+    k = beku ? { ...beku } : ketentuanKini(data, pekerja, b.layanan) || gagal('Pekerja tidak ditemukan.');
   }
   const { jasa, prod } = k ? hitungKomisi({ harga, diskon, produk }, k) : { jasa: 0, prod: 0 };
   b.akhir = { harga, diskon, tip, produk, k, pekerjaNama: data.pekerja.find((p) => p.id === pekerja)?.nama ?? '', jasa, prod, kapan: kiniMenit };
+  b.dulu = null;
   b.status = 'selesai';
 }
 
@@ -118,6 +153,7 @@ export function bukaLagi(data, id, alasan, kiniMenit) {
   const lama = `harga ${x.harga}, diskon ${x.diskon}, tip ${x.tip}, produk ${x.produk}, komisi ${x.jasa}+${x.prod}, ${x.pekerjaNama || 'tanpa pekerja'}`;
   if (b.jejak.length >= BATAS.jejak) b.jejak.splice(1, 1); // jejak pertama selalu disimpan
   b.jejak.push({ kapan: kiniMenit, alasan: a, lama: lama.slice(0, 200) });
+  b.dulu = { harga: x.harga, diskon: x.diskon, tip: x.tip, produk: x.produk, pekerja: x.k?.pekerja ?? '', k: x.k };
   b.akhir = null;
   b.status = 'jadwal';
 }
@@ -169,6 +205,8 @@ export function periksaPesan(data, p, kiniMenit) {
   const s = mutlak(p.hari, p.mulai);
   const sudah = data.booking.find((b) => memakaiJam(b) && b.kode === tandaPesan(p));
   if (sudah) return { lay, durasi, bisa: false, sudah, masalah: [`Pesan ini sudah pernah diterima atas nama ${sudah.nama}. Kalau ini orang lain dengan nama sama, catat lewat Buku.`], catatan, saran: [] };
+  const pernah = data.booking.find((b) => !memakaiJam(b) && b.kode === tandaPesan(p));
+  if (pernah) catatan.push(`Pesan ini pernah diterima atas nama ${pernah.nama}, lalu ${pernah.status === 'batal' ? 'dibatalkan' : 'ditandai tidak datang'}. Pastikan pelanggan memang mau booking lagi.`);
   const sibuk = sibukDari(data);
   const kosong = boleh.filter((t) => bebas(sibuk, t, s, s + durasi + lay.jeda));
   let tempat = p.tempat || kosong[0] || boleh[0] || '';
