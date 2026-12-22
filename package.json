@@ -1,0 +1,13 @@
+{
+  "name": "booking-wa",
+  "version": "1.0.0",
+  "description": "Booking lewat WhatsApp untuk jasa lokal, salon, dan sewa lapangan. Data tetap di browser pemilik.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "test": "node tools/test.js",
+    "start": "node tools/serve.js",
+    "icons": "node tools/make-icons.js"
+  }
+}
