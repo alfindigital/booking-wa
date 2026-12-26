@@ -132,6 +132,9 @@ dialog::backdrop { background: #000a; }
 .slip { white-space: pre-wrap; font: 11pt/1.5 ui-monospace, Consolas, monospace; }
 
 .cetak { display: none; }
+.tiada { padding-top: 32px; }
+.tiada a { text-decoration: none; }
+
 @media print {
   @page { size: A4; margin: 10mm; }
   :root, :root[data-theme] { --bg: #fff; --surface: #fff; --ink: #000; --muted: #333; --line: #777; }

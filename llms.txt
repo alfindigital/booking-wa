@@ -1,0 +1,20 @@
+# Booking lewat WA
+
+> Buku jadwal satu HP untuk jasa lokal, salon atau barbershop, dan sewa lapangan. Pelanggan memilih jam dari tautan lalu mengirim pesan WhatsApp. Lisensi MIT.
+
+## Cara kerja
+
+1. Pemilik mengisi layanan, jam buka, dan tempat, lalu membagikan tautan booking.
+2. Pelanggan memilih layanan, tanggal, dan jam, lalu mengirim pesan WhatsApp.
+3. Pemilik menempel pesan itu. Aplikasi memeriksa ulang terhadap jadwal, lalu pemilik menerima.
+
+## Batas
+
+- Booking baru sah sesudah dikonfirmasi pemilik. Tautan adalah potret jadwal saat dibuat.
+- Tidak ada pengingat otomatis dan tidak ada pembayaran. DP hanya dicatat.
+- Data hanya ada di browser HP pemilik. Tidak tersinkron ke HP lain.
+
+## Tautan
+
+- [Buka aplikasi](https://booking-wa.pages.dev/)
+- [Kode dan aturan hitungnya](https://github.com/alfindigital/booking-wa)

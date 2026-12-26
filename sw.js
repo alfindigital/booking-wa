@@ -1,6 +1,6 @@
 // Service worker: simpan berkas aplikasi supaya bisa dibuka tanpa internet.
 // Ambil dari simpanan dulu. Naikkan VERSI setiap kali berkas aplikasi berubah.
-const VERSI = 'booking-wa-v1';
+const VERSI = 'booking-wa-v2';
 // Halaman disimpan sebagai './' dan 'pesan/' (bukan index.html): Cloudflare Pages mengalihkan alamat index.html,
 // dan jawaban yang dialihkan tidak boleh dipakai untuk membuka halaman.
 const BERKAS = [
